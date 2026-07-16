@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>AI Tool Builder</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #0a0a0a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #d1d5db;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100%; width: 100%;
+      max-width: 800px; margin: 0 auto;
+      background: #141414;
+      border-left: 1px solid #2a2a2a; border-right: 1px solid #2a2a2a;
+    }
+    .app-header {
+      flex-shrink: 0; padding: 14px 16px; background: #1c1c1c;
+      border-bottom: 1px solid #2a2a2a;
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 600; font-size: 15px; letter-spacing: 0.5px; color: #9ca3af;
+    }
+    .btn-clear {
+      background: transparent; border: 1px solid #3f3f3f; color: #9ca3af;
+      padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-clear:active { background: #2a2a2a; border-color: #555; }
+
+    .chat-container {
+      flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px;
+      scroll-behavior: smooth;
+    }
+    .message {
+      max-width: 90%; padding: 12px 16px; border-radius: 18px;
+      line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; font-size: 14px;
+    }
+    .message.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; margin-left: auto; }
+    .message.assistant { align-self: flex-start; background: #1f1f1f; color: #d1d5db; border: 1px solid #2e2e2e; border-bottom-left-radius: 4px; margin-right: auto; }
+    .message.system { align-self: center; background: #2a2a2a; color: #9ca3af; font-style: italic; font-size: 13px; border-radius: 12px; text-align: center; max-width: 80%; }
+
+    .action-buttons { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .action-btn {
+      background: #2d2d2d; border: 1px solid #3f3f3f; color: #e5e7eb;
+      padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      cursor: pointer; transition: background 0.2s; letter-spacing: 0.3px;
+    }
+    .action-btn:active { background: #3a3a3a; }
+
+    .loader {
+      width: 22px; height: 22px; border: 3px solid #333; border-top: 3px solid #9ca3af;
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin: 10px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .input-area {
+      flex-shrink: 0; padding: 12px 16px; background: #1c1c1c;
+      border-top: 1px solid #2a2a2a; display: flex; gap: 10px; align-items: flex-end;
+    }
+    .input-area textarea {
+      flex: 1; padding: 12px 16px; border-radius: 14px; border: 1px solid #333;
+      background: #0f0f0f; color: #e5e7eb; resize: none; font-size: 15px;
+      line-height: 1.4; min-height: 46px; max-height: 120px; outline: none;
+    }
+    .input-area textarea:focus { border-color: #4b5563; }
+    .btn-send {
+      background: #2563eb; border: none; color: #fff; padding: 12px 20px;
+      border-radius: 14px; font-weight: 600; font-size: 15px; cursor: pointer;
+      transition: background 0.2s; white-space: nowrap;
+    }
+    .btn-send:disabled { background: #4b5563; cursor: not-allowed; }
+    .btn-send:active:not(:disabled) { background: #1d4ed8; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+      display: flex; align-items: center; justify-content: center; z-index: 100;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-content { width: 100%; height: 100%; display: flex; flex-direction: column; background: #fff; }
+    .modal-header {
+      background: #1c1c1c; padding: 12px 16px; display: flex;
+      justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #2a2a2a; color: #e5e7eb;
+    }
+    .modal-close {
+      background: #2d2d2d; border: 1px solid #3f3f3f; color: #e5e7eb;
+      padding: 6px 14px; border-radius: 8px; font-size: 14px; cursor: pointer;
+    }
+    .modal-iframe { flex: 1; width: 100%; border: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: #333; color: #fff; padding: 10px 24px; border-radius: 8px;
+      font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 480px) {
+      .message { font-size: 13px; max-width: 95%; }
+      .action-btn { padding: 5px 12px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="app-header">
+      <span>AI Tool Builder</span>
+      <button class="btn-clear" onclick="clearMemory()">Clear Memory</button>
+    </div>
+    <div class="chat-container" id="chatContainer"></div>
+    <div class="input-area">
+      <textarea id="userInput" rows="1" placeholder="Describe your tool in Sinhala..."></textarea>
+      <button class="btn-send" id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div class="modal-overlay" id="previewModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span>Preview</span>
+        <button class="modal-close" onclick="closePreview()">Close</button>
+      </div>
+      <iframe class="modal-iframe" id="modalIframe" sandbox="allow-scripts allow-same-origin allow-modals allow-forms allow-popups"></iframe>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function() {
+      // ========== GROQ API KEYS (16) ==========
+      const GROQ_KEYS = [
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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",
+        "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"
+      ];
+
+      const MODEL = "llama-3.1-8b-instant";
+      const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+      const SYSTEM_PROMPT = `You are an AI tool builder. User requests in Sinhala. Respond ONLY with a complete, functional HTML page inside \`\`\`html ... \`\`\`. No explanation. Keep conversation memory and apply edits to previous tool.`;
+
+      // State
+      const keys = [...GROQ_KEYS];
+      const keyStatus = keys.map(() => ({ cooldownUntil: 0 }));
+      let conversationHistory = [];
+
+      // DOM
+      const chatContainer = document.getElementById('chatContainer');
+      const userInput = document.getElementById('userInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const previewModal = document.getElementById('previewModal');
+      const modalIframe = document.getElementById('modalIframe');
+      const toast = document.getElementById('toast');
+
+      // Toast helper
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(window._toastTimeout);
+        window._toastTimeout = setTimeout(() => toast.classList.remove('show'), 2500);
+      }
+
+      // ====== UTILITY FUNCTIONS ======
+      window.copyCode = function(code) {
+        if (!code) {
+          showToast('No code to copy.');
+          return;
+        }
+        // Try modern clipboard API
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(code).then(() => {
+            showToast('Code copied to clipboard.');
+          }).catch(() => {
+            fallbackCopy(code);
+          });
+        } else {
+          fallbackCopy(code);
+        }
+      };
+
+      function fallbackCopy(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.top = '0';
+        textarea.style.left = '0';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          const successful = document.execCommand('copy');
+          if (successful) {
+            showToast('Code copied!');
+          } else {
+            showToast('Copy failed. Please copy manually.');
+          }
+        } catch (err) {
+          showToast('Copy failed. Please copy manually.');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      window.downloadTool = function(code) {
+        if (!code) {
+          showToast('No code to download.');
+          return;
+        }
+        const blob = new Blob([code], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        // unique filename to avoid overwriting
+        a.download = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        // delay removal to ensure download starts
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 200);
+        showToast('Downloading HTML file...');
+      };
+
+      window.openPreview = function(code) {
+        if (!code) return;
+        modalIframe.srcdoc = code;
+        previewModal.classList.add('active');
+      };
+      window.closePreview = function() {
+        previewModal.classList.remove('active');
+        setTimeout(() => { modalIframe.srcdoc = ''; }, 300);
+      };
+
+      window.clearMemory = function() {
+        conversationHistory = [];
+        chatContainer.innerHTML = '';
+        addMessage('system', 'Memory cleared. Start a new tool.', true);
+      };
+
+      // ====== CHAT UI ======
+      function addMessage(role, text, isSystem = false, htmlCode = null) {
+        const msgDiv = document.createElement('div');
+        msgDiv.classList.add('message', role);
+        if (isSystem) msgDiv.classList.add('system');
+        msgDiv.textContent = text;
+
+        if (role === 'assistant' && htmlCode) {
+          // Capture code locally to avoid any closure issues
+          const capturedCode = htmlCode;
+          const btnContainer = document.createElement('div');
+          btnContainer.className = 'action-buttons';
+
+          const previewBtn = document.createElement('button');
+          previewBtn.className = 'action-btn';
+          previewBtn.textContent = 'Preview';
+          previewBtn.onclick = () => window.openPreview(capturedCode);
+
+          const copyBtn = document.createElement('button');
+          copyBtn.className = 'action-btn';
+          copyBtn.textContent = 'Copy Code';
+          copyBtn.onclick = () => window.copyCode(capturedCode);
+
+          const downloadBtn = document.createElement('button');
+          downloadBtn.className = 'action-btn';
+          downloadBtn.textContent = 'Download HTML';
+          downloadBtn.onclick = () => window.downloadTool(capturedCode);
+
+          btnContainer.appendChild(previewBtn);
+          btnContainer.appendChild(copyBtn);
+          btnContainer.appendChild(downloadBtn);
+          msgDiv.appendChild(btnContainer);
+        }
+
+        chatContainer.appendChild(msgDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+
+      function showLoader() {
+        const loader = document.createElement('div');
+        loader.className = 'loader';
+        loader.id = 'loader';
+        chatContainer.appendChild(loader);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+      function hideLoader() { document.getElementById('loader')?.remove(); }
+
+      // ====== API ROTATION LOGIC ======
+      function getAvailableKeyIndex() {
+        const now = Date.now();
+        for (let i = 0; i < keys.length; i++) {
+          if (keyStatus[i].cooldownUntil <= now) return i;
+        }
+        return -1;
+      }
+
+      function setKeyCooldown(index, seconds) {
+        keyStatus[index].cooldownUntil = Date.now() + seconds * 1000;
+      }
+
+      async function callWithKey(keyIndex, messages) {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${keys[keyIndex]}`
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            messages: messages,
+            temperature: 0.2,
+            max_tokens: 4096
+          })
+        });
+
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          const msg = err.error?.message || `HTTP ${response.status}`;
+          if (response.status === 429) {
+            const retryMatch = msg.match(/retry after (\d+)/i) || msg.match(/try again in (\d+\.?\d*)s/i);
+            const retryAfter = retryMatch ? parseFloat(retryMatch[1]) : 60;
+            setKeyCooldown(keyIndex, retryAfter);
+            throw { status: 429, retryAfter, message: msg };
+          }
+          throw new Error(msg);
+        }
+        const data = await response.json();
+        return data.choices[0].message.content;
+      }
+
+      async function callAI(userMessage) {
+        conversationHistory.push({ role: "user", content: userMessage });
+        const messages = [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...conversationHistory
+        ];
+
+        showLoader(); sendBtn.disabled = true;
+        let attempts = 0;
+        const maxAttempts = keys.length * 2;
+
+        while (attempts < maxAttempts) {
+          const keyIndex = getAvailableKeyIndex();
+          if (keyIndex === -1) {
+            const now = Date.now();
+            const nextAvail = Math.min(...keyStatus.map(k => k.cooldownUntil));
+            const waitTime = nextAvail - now + 500;
+            if (waitTime > 0) {
+              addMessage('system', `All keys busy. Retrying in ${Math.ceil(waitTime/1000)}s...`, true);
+              await new Promise(r => setTimeout(r, waitTime));
+              continue;
+            }
+          }
+
+          try {
+            const aiText = await callWithKey(keyIndex, messages);
+            conversationHistory.push({ role: "assistant", content: aiText });
+            hideLoader(); sendBtn.disabled = false;
+            const codeMatch = aiText.match(/```html\s*([\s\S]*?)```/);
+            const generatedCode = codeMatch ? codeMatch[1].trim() : null;
+            if (generatedCode) {
+              addMessage('assistant', 'Tool generated.', false, generatedCode);
+            } else {
+              addMessage('assistant', 'No HTML found in response.\n' + aiText.slice(0, 200) + '...');
+            }
+            return;
+          } catch (err) {
+            if (err.status === 429) {
+              addMessage('system', `Key ${keyIndex+1} rate limited (${err.retryAfter}s).`, true);
+            } else {
+              addMessage('system', `Key ${keyIndex+1} error: ${err.message}.`, true);
+            }
+            attempts++;
+            await new Promise(r => setTimeout(r, 500));
+          }
+        }
+
+        hideLoader(); sendBtn.disabled = false;
+        addMessage('system', 'All keys exhausted. Please try later.', true);
+      }
+
+      window.sendMessage = async function() {
+        const text = userInput.value.trim();
+        if (!text) return;
+        addMessage('user', text);
+        userInput.value = '';
+        userInput.style.height = 'auto';
+        await callAI(text);
+      };
+
+      userInput.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+      });
+
+      userInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          window.sendMessage();
+        }
+      });
+
+      // Close preview modal on backdrop tap
+      previewModal.addEventListener('click', function(e) {
+        if (e.target === previewModal) window.closePreview();
+      });
+
+      // Start
+      addMessage('system', 'Ready. Keys: 16. Describe your tool in Sinhala.', true);
+    })();
+  </script>
+</body>
+</html>
